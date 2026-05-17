@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import * as customer from '../controllers/customer.controller';
+import { authenticate } from '../middleware/auth';
+const router = Router();
+router.use(authenticate);
+router.get('/', customer.getCustomers);
+router.get('/search', customer.searchCustomerByPhone);
+router.get('/:id', customer.getCustomerById);
+router.post('/', customer.createCustomer);
+router.put('/:id', customer.updateCustomer);
+export default router;

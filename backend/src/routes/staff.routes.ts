@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import * as staff from '../controllers/staff.controller';
+import { authenticate, authorize } from '../middleware/auth';
+const router = Router();
+router.use(authenticate);
+router.get('/', staff.getStaff);
+router.post('/', authorize('SUPER_ADMIN', 'MANAGER'), staff.createStaff);
+router.put('/:id', authorize('SUPER_ADMIN', 'MANAGER'), staff.updateStaff);
+router.get('/attendance', staff.getAttendance);
+router.post('/attendance/checkin', staff.checkIn);
+router.post('/attendance/checkin/:userId', authorize('SUPER_ADMIN', 'MANAGER'), staff.checkIn);
+router.post('/attendance/checkout', staff.checkOut);
+router.post('/attendance/checkout/:userId', authorize('SUPER_ADMIN', 'MANAGER'), staff.checkOut);
+router.get('/shifts', staff.getShifts);
+router.post('/shifts', authorize('SUPER_ADMIN', 'MANAGER'), staff.createShift);
+export default router;

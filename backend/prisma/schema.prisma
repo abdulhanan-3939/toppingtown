@@ -1,0 +1,510 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  MANAGER
+  CASHIER
+  WAITER
+  CHEF
+  DELIVERY_RIDER
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+  DELIVERY
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  READY
+  SERVED
+  COMPLETED
+  CANCELLED
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  CLEANING
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  ONLINE
+  WALLET
+  SPLIT
+}
+
+enum DeliveryStatus {
+  PENDING
+  ASSIGNED
+  PICKED_UP
+  ON_THE_WAY
+  DELIVERED
+  FAILED
+}
+
+enum LoyaltyTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  ORDERED
+  RECEIVED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         UserRole @default(CASHIER)
+  isActive     Boolean  @default(true)
+  avatar       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  attendance    StaffAttendance[]
+  shifts        StaffShift[]
+  deliveries    Delivery[]      @relation("RiderDeliveries")
+  auditLogs     AuditLog[]
+  orders        Order[]         @relation("CashierOrders")
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model Customer {
+  id          String    @id @default(uuid())
+  name        String
+  phone       String    @unique
+  email       String?
+  address     String?
+  dateOfBirth DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  orders         Order[]
+  loyaltyAccount LoyaltyAccount?
+
+  @@map("customers")
+}
+
+model RestaurantTable {
+  id       String      @id @default(uuid())
+  number   Int         @unique
+  name     String
+  capacity Int         @default(4)
+  section  String      @default("Main Hall")
+  status   TableStatus @default(AVAILABLE)
+  posX     Float       @default(0)
+  posY     Float       @default(0)
+  isActive Boolean     @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  orders       Order[]
+  reservations Reservation[]
+
+  @@map("restaurant_tables")
+}
+
+model Reservation {
+  id           String          @id @default(uuid())
+  tableId      String
+  table        RestaurantTable @relation(fields: [tableId], references: [id])
+  customerName String
+  phone        String
+  partySize    Int
+  date         DateTime
+  notes        String?
+  isConfirmed  Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+
+  @@map("reservations")
+}
+
+model MenuCategory {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  icon      String?
+  color     String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items MenuItem[]
+
+  @@map("menu_categories")
+}
+
+model MenuItem {
+  id              String       @id @default(uuid())
+  name            String
+  description     String?
+  price           Float
+  image           String?
+  categoryId      String
+  category        MenuCategory @relation(fields: [categoryId], references: [id])
+  isAvailable     Boolean      @default(true)
+  isFeatured      Boolean      @default(false)
+  isCustomizable  Boolean      @default(false)
+  sortOrder       Int          @default(0)
+  preparationTime Int          @default(15)
+  calories        Int?
+  tags            String[]     @default([])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  recipe     Recipe[]
+  orderItems OrderItem[]
+
+  @@map("menu_items")
+}
+
+model MenuAddOn {
+  id       String   @id @default(uuid())
+  name     String
+  price    Float
+  category String
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  orderItemAddOns OrderItemAddOn[]
+
+  @@map("menu_add_ons")
+}
+
+model InventoryItem {
+  id          String    @id @default(uuid())
+  name        String
+  unit        String
+  quantity    Float     @default(0)
+  minStock    Float     @default(0)
+  maxStock    Float?
+  costPerUnit Float     @default(0)
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  expiryDate  DateTime?
+  location    String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  recipe             Recipe[]
+  purchaseOrderItems PurchaseOrderItem[]
+  wasteRecords       WasteRecord[]
+
+  @@map("inventory_items")
+}
+
+model Recipe {
+  id           String        @id @default(uuid())
+  menuItemId   String
+  menuItem     MenuItem      @relation(fields: [menuItemId], references: [id])
+  ingredientId String
+  ingredient   InventoryItem @relation(fields: [ingredientId], references: [id])
+  quantity     Float
+  unit         String
+
+  @@unique([menuItemId, ingredientId])
+  @@map("recipes")
+}
+
+model Supplier {
+  id          String   @id @default(uuid())
+  name        String
+  contactName String?
+  phone       String?
+  email       String?
+  address     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  inventoryItems InventoryItem[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id         String              @id @default(uuid())
+  orderNo    String              @unique
+  supplierId String
+  supplier   Supplier            @relation(fields: [supplierId], references: [id])
+  status     PurchaseOrderStatus @default(DRAFT)
+  totalCost  Float               @default(0)
+  orderedAt  DateTime?
+  receivedAt DateTime?
+  notes      String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  items PurchaseOrderItem[]
+
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id               String        @id @default(uuid())
+  purchaseOrderId  String
+  purchaseOrder    PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  ingredientId     String
+  ingredient       InventoryItem @relation(fields: [ingredientId], references: [id])
+  quantity         Float
+  unitCost         Float
+  receivedQuantity Float?
+
+  @@map("purchase_order_items")
+}
+
+model WasteRecord {
+  id           String        @id @default(uuid())
+  ingredientId String
+  ingredient   InventoryItem @relation(fields: [ingredientId], references: [id])
+  quantity     Float
+  reason       String?
+  recordedAt   DateTime      @default(now())
+
+  @@map("waste_records")
+}
+
+model Order {
+  id           String          @id @default(uuid())
+  orderNumber  String          @unique
+  type         OrderType
+  status       OrderStatus     @default(PENDING)
+  tableId      String?
+  table        RestaurantTable? @relation(fields: [tableId], references: [id])
+  customerId   String?
+  customer     Customer?       @relation(fields: [customerId], references: [id])
+  cashierId    String?
+  cashier      User?           @relation("CashierOrders", fields: [cashierId], references: [id])
+  subtotal     Float           @default(0)
+  discount     Float           @default(0)
+  discountType String?
+  tax          Float           @default(0)
+  total        Float           @default(0)
+  notes        String?
+  source       String          @default("POS")
+  isPaid       Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  completedAt  DateTime?
+
+  items    OrderItem[]
+  payment  Payment?
+  delivery Delivery?
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String    @id @default(uuid())
+  orderId        String
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId     String
+  menuItem       MenuItem  @relation(fields: [menuItemId], references: [id])
+  quantity       Int       @default(1)
+  unitPrice      Float
+  totalPrice     Float
+  notes          String?
+  customizations Json?
+  createdAt      DateTime  @default(now())
+
+  addOns OrderItemAddOn[]
+
+  @@map("order_items")
+}
+
+model OrderItemAddOn {
+  id          String    @id @default(uuid())
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  addOnId     String
+  addOn       MenuAddOn @relation(fields: [addOnId], references: [id])
+  quantity    Int       @default(1)
+  price       Float
+
+  @@map("order_item_add_ons")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  orderId       String        @unique
+  order         Order         @relation(fields: [orderId], references: [id])
+  method        PaymentMethod
+  amount        Float
+  change        Float         @default(0)
+  reference     String?
+  splitDetails  Json?
+  invoiceNumber String        @unique
+  pdfPath       String?
+  processedAt   DateTime      @default(now())
+
+  @@map("payments")
+}
+
+model Delivery {
+  id               String         @id @default(uuid())
+  orderId          String         @unique
+  order            Order          @relation(fields: [orderId], references: [id])
+  riderId          String?
+  rider            User?          @relation("RiderDeliveries", fields: [riderId], references: [id])
+  status           DeliveryStatus @default(PENDING)
+  deliveryAddress  String
+  deliveryZone     String?
+  estimatedMinutes Int            @default(30)
+  pickedUpAt       DateTime?
+  deliveredAt      DateTime?
+  distance         Float?
+  deliveryFee      Float          @default(0)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@map("deliveries")
+}
+
+model LoyaltyAccount {
+  id          String      @id @default(uuid())
+  customerId  String      @unique
+  customer    Customer    @relation(fields: [customerId], references: [id])
+  tier        LoyaltyTier @default(BRONZE)
+  totalPoints Int         @default(0)
+  usedPoints  Int         @default(0)
+  totalSpent  Float       @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  transactions LoyaltyTransaction[]
+  coupons      Coupon[]
+
+  @@map("loyalty_accounts")
+}
+
+model LoyaltyTransaction {
+  id               String         @id @default(uuid())
+  loyaltyAccountId String
+  loyaltyAccount   LoyaltyAccount @relation(fields: [loyaltyAccountId], references: [id])
+  points           Int
+  type             String
+  description      String?
+  orderId          String?
+  createdAt        DateTime       @default(now())
+
+  @@map("loyalty_transactions")
+}
+
+model Coupon {
+  id               String          @id @default(uuid())
+  code             String          @unique
+  loyaltyAccountId String?
+  loyaltyAccount   LoyaltyAccount? @relation(fields: [loyaltyAccountId], references: [id])
+  discountType     String
+  discountValue    Float
+  minOrderValue    Float           @default(0)
+  maxUses          Int             @default(1)
+  usedCount        Int             @default(0)
+  validFrom        DateTime
+  validUntil       DateTime
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+
+  @@map("coupons")
+}
+
+model StaffAttendance {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  date      DateTime         @db.Date
+  checkIn   DateTime?
+  checkOut  DateTime?
+  status    AttendanceStatus @default(PRESENT)
+  notes     String?
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, date])
+  @@map("staff_attendance")
+}
+
+model StaffShift {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  shiftName String
+  startTime String
+  endTime   String
+  days      String[]
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("staff_shifts")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  oldValue  Json?
+  newValue  Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     String
+  category  String   @default("general")
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}

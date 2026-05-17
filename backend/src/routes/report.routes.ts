@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import * as report from '../controllers/report.controller';
+import { authenticate, authorize } from '../middleware/auth';
+const router = Router();
+router.use(authenticate, authorize('SUPER_ADMIN', 'MANAGER'));
+router.get('/sales', report.getSalesReport);
+router.get('/products', report.getProductReport);
+router.get('/payments', report.getPaymentReport);
+router.get('/staff', report.getStaffReport);
+export default router;

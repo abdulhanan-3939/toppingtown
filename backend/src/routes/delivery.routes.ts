@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import * as delivery from '../controllers/delivery.controller';
+import { authenticate, authorize } from '../middleware/auth';
+const router = Router();
+router.use(authenticate);
+router.get('/', delivery.getDeliveries);
+router.get('/riders', delivery.getRiders);
+router.patch('/:id/assign', authorize('SUPER_ADMIN', 'MANAGER', 'CASHIER'), delivery.assignRider);
+router.patch('/:id/status', delivery.updateDeliveryStatus);
+export default router;

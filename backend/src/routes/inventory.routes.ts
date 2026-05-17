@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import * as inv from '../controllers/inventory.controller';
+import { authenticate, authorize } from '../middleware/auth';
+const router = Router();
+router.use(authenticate);
+router.get('/', inv.getInventory);
+router.post('/', authorize('SUPER_ADMIN', 'MANAGER'), inv.createInventoryItem);
+router.put('/:id', authorize('SUPER_ADMIN', 'MANAGER'), inv.updateInventoryItem);
+router.get('/suppliers', inv.getSuppliers);
+router.post('/suppliers', authorize('SUPER_ADMIN', 'MANAGER'), inv.createSupplier);
+router.get('/purchase-orders', inv.getPurchaseOrders);
+router.post('/purchase-orders', authorize('SUPER_ADMIN', 'MANAGER'), inv.createPurchaseOrder);
+router.patch('/purchase-orders/:id/receive', authorize('SUPER_ADMIN', 'MANAGER'), inv.receivePurchaseOrder);
+router.post('/waste', inv.recordWaste);
+export default router;

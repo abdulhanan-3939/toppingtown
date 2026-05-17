@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import * as table from '../controllers/table.controller';
+import { authenticate, authorize } from '../middleware/auth';
+const router = Router();
+router.use(authenticate);
+router.get('/', table.getTables);
+router.post('/', authorize('SUPER_ADMIN', 'MANAGER'), table.createTable);
+router.put('/:id', authorize('SUPER_ADMIN', 'MANAGER'), table.updateTable);
+router.patch('/:id/status', table.updateTableStatus);
+router.post('/transfer', table.transferTable);
+router.get('/reservations', table.getReservations);
+router.post('/reservations', table.createReservation);
+export default router;
